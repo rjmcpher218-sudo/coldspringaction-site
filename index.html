@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NoteAI</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0d0f;--surface:#16161a;--surface2:#1e1e24;--border:#2a2a33;
+  --accent:#c8f060;--accent2:#60d4f0;--text:#e8e8f0;--muted:#6b6b80;
+  --danger:#f06060;--success:#34a853;--radius:12px;
+}
+body{font-family:'DM Mono',monospace;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");pointer-events:none;z-index:0;opacity:0.5}
+.app{position:relative;z-index:1;max-width:680px;margin:0 auto;padding:14px 10px 80px}
+
+/* Header */
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+.header-left{display:flex;align-items:baseline;gap:6px}
+header h1{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;letter-spacing:-0.5px}
+header h1 span{color:var(--accent)}
+header p{display:none}
+.header-btns{display:flex;gap:4px}
+.icon-btn{background:var(--surface);border:1px solid var(--border);color:var(--muted);border-radius:8px;padding:6px 8px;font-size:11px;cursor:pointer;transition:all 0.2s;font-family:'Syne',sans-serif;font-weight:600;white-space:nowrap}
+.icon-btn:hover{border-color:var(--accent);color:var(--accent)}
+.icon-btn.active{border-color:var(--accent);color:var(--accent);background:var(--surface2)}
+
+/* Screens */
+.screen{display:none}.screen.active{display:block}
+
+/* Setup card */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px;margin-bottom:10px}
+.card-title{font-family:'Syne',sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:10px}
+
+/* Template picker */
+.template-row{display:flex;gap:6px}
+.tmpl-btn{flex:1;min-width:0;padding:8px 4px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--muted);font-family:'Syne',sans-serif;font-size:11px;font-weight:600;cursor:pointer;transition:all 0.2s;text-align:center}
+.tmpl-btn:hover{border-color:var(--accent2);color:var(--accent2)}
+.tmpl-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(200,240,96,0.08)}
+
+/* Attendees */
+.people-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;min-height:32px}
+.person-chip{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:20px;font-size:12px;cursor:pointer;transition:all 0.2s;border:1px solid var(--border);background:var(--surface2);color:var(--muted)}
+.person-chip.selected{border-color:var(--accent2);color:var(--accent2);background:rgba(96,212,240,0.08)}
+.person-chip .remove{font-size:10px;opacity:0.6}
+.add-person-row{display:flex;gap:8px}
+.add-person-row input{flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-family:'DM Mono',monospace;font-size:13px;outline:none;transition:border-color 0.2s}
+.add-person-row input:focus{border-color:var(--accent2)}
+.add-person-row input::placeholder{color:var(--muted)}
+.small-btn{padding:8px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'Syne',sans-serif;font-size:12px;font-weight:600;cursor:pointer;transition:all 0.2s;white-space:nowrap}
+.small-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+/* Tabs */
+.tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:4px;margin-bottom:14px}
+.tab{flex:1;padding:10px;border:none;border-radius:8px;background:transparent;color:var(--muted);font-family:'Syne',sans-serif;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.2s}
+.tab.active{background:var(--surface2);color:var(--accent);box-shadow:0 0 0 1px var(--border)}
+
+/* Mic */
+.mic-area{display:flex;flex-direction:column;align-items:center;gap:14px;padding:24px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:14px}
+.mic-controls{display:flex;align-items:center;gap:16px}
+.mic-btn{width:80px;height:80px;border-radius:50%;border:2px solid var(--border);background:var(--surface2);color:var(--text);font-size:28px;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;justify-content:center}
+.mic-btn:hover{border-color:var(--accent);color:var(--accent)}
+.mic-btn.recording{border-color:var(--danger);background:rgba(240,96,96,0.1);animation:pulse 1.5s ease-in-out infinite}
+.mic-btn.paused{border-color:#f0c060;background:rgba(240,192,96,0.1)}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(240,96,96,0.4)}50%{box-shadow:0 0 0 14px rgba(240,96,96,0)}}
+.pause-btn{width:48px;height:48px;border-radius:50%;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:18px;cursor:pointer;transition:all 0.2s;display:none;align-items:center;justify-content:center}
+.pause-btn.visible{display:flex}
+.pause-btn:hover{border-color:#f0c060;color:#f0c060}
+.mic-status{font-size:12px;color:var(--muted);letter-spacing:0.08em;text-transform:uppercase;text-align:center}
+.mic-status.recording{color:var(--danger)}
+.mic-status.paused{color:#f0c060}
+.transcript-preview{width:100%;min-height:72px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:13px;color:var(--muted);font-style:italic;line-height:1.6;white-space:pre-wrap;word-break:break-word;max-height:160px;overflow-y:auto}
+.transcript-preview.has-text{color:var(--text);font-style:normal}
+
+/* Text input */
+.text-area-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+.text-area-wrap label{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:10px}
+textarea{width:100%;min-height:160px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px;color:var(--text);font-family:'DM Mono',monospace;font-size:13px;line-height:1.7;resize:vertical;outline:none;transition:border-color 0.2s}
+textarea:focus{border-color:var(--accent2)}
+textarea::placeholder{color:var(--muted)}
+
+/* Process btn */
+.process-btn{width:100%;padding:15px;background:var(--accent);color:#0d0d0f;border:none;border-radius:var(--radius);font-family:'Syne',sans-serif;font-size:15px;font-weight:700;cursor:pointer;letter-spacing:0.04em;transition:all 0.2s;margin-bottom:20px}
+.process-btn:hover{background:#d4f570;transform:translateY(-1px)}
+.process-btn:disabled{opacity:0.4;cursor:not-allowed;transform:none}
+
+/* Loading */
+.loading{display:none;text-align:center;padding:36px;color:var(--muted);font-size:13px}
+.loading.visible{display:block}
+.spinner{width:30px;height:30px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 14px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Results */
+.results{display:none}.results.visible{display:block}
+.result-section{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:10px;overflow:hidden;animation:fadeUp 0.3s ease both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.result-section:nth-child(2){animation-delay:.05s}.result-section:nth-child(3){animation-delay:.1s}.result-section:nth-child(4){animation-delay:.15s}
+.result-header{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--border)}
+.result-label{display:flex;align-items:center;gap:8px;font-family:'Syne',sans-serif;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em}
+.result-label .dot{width:8px;height:8px;border-radius:50%}
+.dot-transcript{background:var(--accent2)}.dot-summary{background:var(--accent)}.dot-decisions{background:#f0c060}.dot-tasks{background:#c060f0}
+.copy-btn{background:none;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:4px 10px;font-family:'DM Mono',monospace;font-size:11px;cursor:pointer;transition:all 0.15s}
+.copy-btn:hover{border-color:var(--accent);color:var(--accent)}
+.result-body{padding:12px;font-size:13px;line-height:1.8;color:var(--text);white-space:pre-wrap;word-break:break-word}
+.result-body ul{padding-left:0;list-style:none}
+.result-body li{padding:5px 0 5px 18px;position:relative;border-bottom:1px solid var(--border)}
+.result-body li:last-child{border-bottom:none}
+.result-body li::before{content:'→';position:absolute;left:0;color:var(--accent);font-size:11px}
+
+/* Action row */
+.action-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:12px}
+.action-btn{padding:11px 4px;border:none;border-radius:var(--radius);font-family:'Syne',sans-serif;font-size:11px;font-weight:700;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;justify-content:center;gap:4px;text-align:center}
+.action-btn:disabled{opacity:0.4;cursor:not-allowed}
+.btn-copy-all{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.btn-copy-all:hover{border-color:var(--accent);color:var(--accent)}
+.btn-email{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.btn-email:hover{border-color:var(--accent2);color:var(--accent2)}
+.btn-drive{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.btn-drive:hover:not(:disabled){border-color:#4285f4;color:#4285f4}
+.btn-drive.saved{border-color:var(--success)!important;color:var(--success)!important}
+.save-status{font-size:11px;color:var(--muted);text-align:center;margin:8px 0;min-height:16px}
+.save-status.ok{color:var(--success)}.save-status.err{color:var(--danger)}
+.reset-btn{width:100%;padding:11px;background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:var(--radius);font-family:'DM Mono',monospace;font-size:12px;cursor:pointer;margin-top:6px;transition:all 0.2s}
+.reset-btn:hover{border-color:var(--danger);color:var(--danger)}
+
+/* Error */
+.error-msg{display:none;background:rgba(240,96,96,0.1);border:1px solid var(--danger);border-radius:var(--radius);padding:12px 16px;font-size:13px;color:var(--danger);margin-bottom:14px;line-height:1.6}
+.error-msg.visible{display:block}
+
+/* History screen */
+.history-empty{text-align:center;padding:48px 20px;color:var(--muted);font-size:13px}
+.history-item{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-bottom:10px;cursor:pointer;transition:all 0.2s}
+.history-item:hover{border-color:var(--accent2)}
+.history-item-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px}
+.history-item-title{font-family:'Syne',sans-serif;font-size:13px;font-weight:700;color:var(--text)}
+.history-item-meta{font-size:11px;color:var(--muted);text-align:right}
+.history-item-preview{font-size:12px;color:var(--muted);line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.history-item-badge{display:inline-block;font-size:10px;padding:2px 7px;border-radius:10px;border:1px solid var(--border);color:var(--muted);margin-bottom:6px}
+
+/* People screen */
+.people-manage-list{margin-bottom:14px}
+.people-manage-item{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;margin-bottom:8px}
+.people-manage-name{font-size:13px;color:var(--text)}
+.delete-person-btn{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:2px 6px;transition:color 0.2s}
+.delete-person-btn:hover{color:var(--danger)}
+
+/* Modal */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:100;align-items:center;justify-content:center;padding:16px}
+.modal-overlay.visible{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;max-width:500px;width:100%;max-height:80vh;overflow-y:auto}
+.modal h2{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;margin-bottom:16px}
+.modal-close{float:right;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;padding:0}
+.modal-close:hover{color:var(--danger)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="header-left">
+      <h1>Note<span>AI</span></h1>
+      <p>/ wild marketing</p>
+    </div>
+    <div class="header-btns">
+      <button class="icon-btn" id="historyBtn" onclick="showScreen('history')">📋 History</button>
+      <button class="icon-btn" id="peopleBtn" onclick="showScreen('people')">👥 People</button>
+      <button class="icon-btn" id="recordBtn" onclick="showScreen('record')">🎙 Record</button>
+    </div>
+  </header>
+
+  <!-- RECORD SCREEN -->
+  <div class="screen active" id="screen-record">
+
+    <!-- Template -->
+    <div class="card">
+      <div class="card-title">Meeting Type</div>
+      <div class="template-row">
+        <button class="tmpl-btn active" onclick="setTemplate('team')" id="tmpl-team">👥 Team Meeting</button>
+        <button class="tmpl-btn" onclick="setTemplate('brainstorm')" id="tmpl-brainstorm">💡 Brainstorm</button>
+        <button class="tmpl-btn" onclick="setTemplate('training')" id="tmpl-training">📚 Training</button>
+      </div>
+    </div>
+
+    <!-- Attendees -->
+    <div class="card">
+      <div class="card-title">Attendees <span style="color:var(--muted);font-weight:400;font-size:10px">(tap to add)</span></div>
+      <div class="people-row" id="attendeeChips"></div>
+      <div id="noAttendeesMsg" style="font-size:12px;color:var(--muted);margin-bottom:10px">No people saved yet — add them in 👥 People</div>
+    </div>
+
+    <!-- Input tabs -->
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('mic')">🎙 Record</button>
+      <button class="tab" onclick="switchTab('text')">✏️ Paste / Type</button>
+    </div>
+
+    <!-- Mic panel -->
+    <div id="panel-mic">
+      <div class="mic-area">
+        <div class="mic-controls">
+          <button class="pause-btn" id="pauseBtn" onclick="togglePause()">⏸</button>
+          <button class="mic-btn" id="micBtn" onclick="toggleRecording()">🎙</button>
+          <div style="width:48px"></div>
+        </div>
+        <div class="mic-status" id="micStatus">tap to start recording</div>
+        <div class="transcript-preview" id="liveTranscript">Your words will appear here as you speak...</div>
+      </div>
+    </div>
+
+    <!-- Text panel -->
+    <div id="panel-text" style="display:none">
+      <div class="text-area-wrap">
+        <label>Paste transcript, meeting notes, or type freely</label>
+        <textarea id="textInput" placeholder="Paste a transcript, type notes..."></textarea>
+      </div>
+    </div>
+
+    <div class="error-msg" id="errorMsg"></div>
+    <button class="process-btn" id="processBtn" onclick="processNotes()">✦ Process Notes</button>
+
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      analyzing your notes...
+    </div>
+
+    <!-- Results -->
+    <div class="results" id="results">
+      <div class="result-section">
+        <div class="result-header">
+          <div class="result-label"><span class="dot dot-transcript"></span>Transcript</div>
+          <button class="copy-btn" onclick="copySection('transcript')">copy</button>
+        </div>
+        <div class="result-body" id="out-transcript"></div>
+      </div>
+      <div class="result-section">
+        <div class="result-header">
+          <div class="result-label"><span class="dot dot-summary"></span>Summary</div>
+          <button class="copy-btn" onclick="copySection('summary')">copy</button>
+        </div>
+        <div class="result-body" id="out-summary"></div>
+      </div>
+      <div class="result-section">
+        <div class="result-header">
+          <div class="result-label"><span class="dot dot-decisions"></span>Decisions Made</div>
+          <button class="copy-btn" onclick="copySection('decisions')">copy</button>
+        </div>
+        <div class="result-body" id="out-decisions"></div>
+      </div>
+      <div class="result-section">
+        <div class="result-header">
+          <div class="result-label"><span class="dot dot-tasks"></span>Action Items</div>
+          <button class="copy-btn" onclick="copySection('tasks')">copy</button>
+        </div>
+        <div class="result-body" id="out-tasks"></div>
+      </div>
+
+      <div class="action-row">
+        <button class="action-btn btn-copy-all" onclick="copyAll()">📋 Copy All</button>
+        <button class="action-btn btn-email" onclick="emailNotes()">✉ Email to Me</button>
+        <button class="action-btn btn-drive" id="driveBtn" onclick="saveToDrive()">☁ Save to Drive</button>
+      </div>
+      <div class="save-status" id="saveStatus"></div>
+      <button class="reset-btn" onclick="resetAll()">↺ start over</button>
+    </div>
+  </div>
+
+  <!-- HISTORY SCREEN -->
+  <div class="screen" id="screen-history">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <span style="font-family:'Syne',sans-serif;font-size:16px;font-weight:700">Session History</span>
+      <button class="small-btn" onclick="clearHistory()" style="color:var(--danger);border-color:var(--danger)">Clear All</button>
+    </div>
+    <div id="historyList"></div>
+  </div>
+
+  <!-- PEOPLE SCREEN -->
+  <div class="screen" id="screen-people">
+    <div style="margin-bottom:16px;font-family:'Syne',sans-serif;font-size:16px;font-weight:700">Manage People</div>
+    <div class="people-manage-list" id="peopleManageList"></div>
+    <div class="add-person-row">
+      <input type="text" id="newPersonInput" placeholder="Add a name..." onkeydown="if(event.key==='Enter')addPerson()"/>
+      <button class="small-btn" onclick="addPerson()">+ Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- History detail modal -->
+<div class="modal-overlay" id="historyModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <h2 id="modalTitle"></h2>
+    <div id="modalContent"></div>
+    <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+      <button class="small-btn" onclick="emailFromModal()">✉ Email</button>
+      <button class="small-btn" onclick="copyFromModal()">📋 Copy All</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const ANTHROPIC_KEY = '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';
+const GOOGLE_CLIENT_ID = '489454282946-8sslj22prmkeqdkvba66sdklqeu5ikk4.apps.googleusercontent.com';
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+
+// ── State ──────────────────────────────────────────────
+let currentTab = 'mic';
+let currentTemplate = 'team';
+let recognition = null;
+let isRecording = false;
+let isPaused = false;
+let finalTranscript = '';
+let lastResult = null;
+let driveToken = null;
+let modalResult = null;
+
+// ── Persistence ────────────────────────────────────────
+function getPeople() { try { return JSON.parse(localStorage.getItem('noteai_people')||'[]'); } catch(e){return[];} }
+function savePeople(p) { localStorage.setItem('noteai_people', JSON.stringify(p)); }
+function getHistory() { try { return JSON.parse(localStorage.getItem('noteai_history')||'[]'); } catch(e){return[];} }
+function saveHistory(h) { localStorage.setItem('noteai_history', JSON.stringify(h)); }
+function getSelectedAttendees() {
+  return [...document.querySelectorAll('.person-chip.selected')].map(c => c.dataset.name);
+}
+
+// ── Screens ────────────────────────────────────────────
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  document.querySelectorAll('.icon-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(name+'Btn')?.classList.add('active');
+  if (name === 'history') renderHistory();
+  if (name === 'people') renderPeopleManage();
+  if (name === 'record') renderAttendeeChips();
+}
+
+// ── Templates ──────────────────────────────────────────
+const TEMPLATES = {
+  team: { label: 'Team Meeting', prompt: `Focus on: team updates, blockers, decisions made, and action items with owners. Format action items as "Name: task" where possible.` },
+  brainstorm: { label: 'Brainstorm', prompt: `Focus on: ideas generated, concepts explored, decisions on direction, and next steps. Preserve creative ideas in the transcript.` },
+  training: { label: 'Training', prompt: `Focus on: key concepts taught, important takeaways, action items for follow-up learning, and any decisions about processes or tools.` }
+};
+
+function setTemplate(t) {
+  currentTemplate = t;
+  document.querySelectorAll('.tmpl-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tmpl-'+t).classList.add('active');
+}
+
+// ── People ─────────────────────────────────────────────
+function renderAttendeeChips() {
+  const people = getPeople();
+  const chips = document.getElementById('attendeeChips');
+  const msg = document.getElementById('noAttendeesMsg');
+  chips.innerHTML = '';
+  if (!people.length) { msg.style.display='block'; return; }
+  msg.style.display = 'none';
+  people.forEach(name => {
+    const chip = document.createElement('div');
+    chip.className = 'person-chip';
+    chip.dataset.name = name;
+    chip.textContent = name;
+    chip.onclick = () => chip.classList.toggle('selected');
+    chips.appendChild(chip);
+  });
+}
+
+function renderPeopleManage() {
+  const people = getPeople();
+  const list = document.getElementById('peopleManageList');
+  list.innerHTML = '';
+  if (!people.length) {
+    list.innerHTML = '<div style="font-size:13px;color:var(--muted);margin-bottom:12px">No people added yet.</div>';
+    return;
+  }
+  people.forEach((name, i) => {
+    const row = document.createElement('div');
+    row.className = 'people-manage-item';
+    row.innerHTML = `<span class="people-manage-name">${name}</span><button class="delete-person-btn" onclick="deletePerson(${i})">✕</button>`;
+    list.appendChild(row);
+  });
+}
+
+function addPerson() {
+  const input = document.getElementById('newPersonInput');
+  const name = input.value.trim();
+  if (!name) return;
+  const people = getPeople();
+  if (people.includes(name)) { input.value=''; return; }
+  people.push(name);
+  savePeople(people);
+  input.value = '';
+  renderPeopleManage();
+}
+
+function deletePerson(i) {
+  const people = getPeople();
+  people.splice(i, 1);
+  savePeople(people);
+  renderPeopleManage();
+}
+
+// ── Tabs ───────────────────────────────────────────────
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active',(i===0&&tab==='mic')||(i===1&&tab==='text')));
+  document.getElementById('panel-mic').style.display = tab==='mic'?'block':'none';
+  document.getElementById('panel-text').style.display = tab==='text'?'block':'none';
+  hideError();
+}
+
+// ── Recording ──────────────────────────────────────────
+function toggleRecording() {
+  if (isRecording || isPaused) {
+    // Stop everything
+    stopRecording();
+  } else {
+    // Fresh start
+    startRecording();
+  }
+}
+
+function togglePause() {
+  if (isPaused) resumeRecording();
+  else if (isRecording) pauseRecording();
+}
+
+function startRecording() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { showError("Speech recognition not supported. Use Chrome on Android or Safari on iOS."); return; }
+  finalTranscript = '';
+  isRecording = true; isPaused = false;
+  setupRecognition();
+  recognition.start();
+  updateMicUI('recording');
+}
+
+function pauseRecording() {
+  isPaused = true; isRecording = false;
+  try { recognition.stop(); } catch(e){}
+  updateMicUI('paused');
+}
+
+function resumeRecording() {
+  isRecording = true; isPaused = false;
+  setupRecognition();
+  recognition.start();
+  updateMicUI('recording');
+}
+
+function stopRecording() {
+  isRecording = false; isPaused = false;
+  try { if (recognition) recognition.stop(); } catch(e){}
+  updateMicUI('stopped');
+}
+
+function setupRecognition() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SR();
+  recognition.continuous = false;
+  recognition.interimResults = true;
+  recognition.lang = 'en-US';
+  recognition.maxAlternatives = 1;
+  recognition.onresult = (e) => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) finalTranscript += e.results[i][0].transcript + ' ';
+      else interim += e.results[i][0].transcript;
+    }
+    const el = document.getElementById('liveTranscript');
+    el.textContent = finalTranscript + interim;
+    el.classList.add('has-text');
+    el.scrollTop = el.scrollHeight;
+  };
+  recognition.onerror = (e) => {
+    if (e.error === 'no-speech') { if (isRecording) setTimeout(()=>{if(isRecording)try{recognition.start()}catch(e){}},300); return; }
+    showError('Mic error: ' + e.error);
+    stopRecording();
+  };
+  recognition.onend = () => { if (isRecording && !isPaused) setTimeout(()=>{if(isRecording)try{recognition.start()}catch(e){}},300); };
+}
+
+function updateMicUI(state) {
+  const micBtn = document.getElementById('micBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const micStatus = document.getElementById('micStatus');
+
+  // Mic button: only shows 🎙 (idle) or ⏹ (active/paused — tap to stop)
+  if (state === 'recording') {
+    micBtn.textContent = '⏹';
+    micBtn.classList.add('recording');
+    micBtn.classList.remove('paused');
+    pauseBtn.textContent = '⏸';
+    pauseBtn.classList.add('visible');
+    micStatus.textContent = 'recording... tap ⏸ to pause, ⏹ to stop';
+    micStatus.className = 'mic-status recording';
+  } else if (state === 'paused') {
+    micBtn.textContent = '⏹';
+    micBtn.classList.remove('recording');
+    micBtn.classList.add('paused');
+    pauseBtn.textContent = '▶';
+    pauseBtn.classList.add('visible');
+    micStatus.textContent = 'paused — tap ▶ to resume, ⏹ to stop';
+    micStatus.className = 'mic-status paused';
+  } else {
+    micBtn.textContent = '🎙';
+    micBtn.classList.remove('recording', 'paused');
+    pauseBtn.classList.remove('visible');
+    pauseBtn.textContent = '⏸';
+    micStatus.textContent = finalTranscript.trim() ? 'recording stopped — ready to process' : 'tap to start recording';
+    micStatus.className = 'mic-status';
+  }
+}
+
+// ── Process ────────────────────────────────────────────
+async function processNotes() {
+  hideError();
+  const inputText = currentTab==='mic' ? finalTranscript.trim() : document.getElementById('textInput').value.trim();
+  if (!inputText) { showError(currentTab==='mic'?'No recording yet. Tap the mic and speak first.':'Please paste or type some notes first.'); return; }
+
+  const attendees = getSelectedAttendees();
+  const tmpl = TEMPLATES[currentTemplate];
+
+  document.getElementById('processBtn').disabled = true;
+  document.getElementById('loading').classList.add('visible');
+  document.getElementById('results').classList.remove('visible');
+
+  const attendeeNote = attendees.length ? `\nAttendees: ${attendees.join(', ')}. Assign action items to these people by name where possible.` : '';
+
+  const prompt = `You are an expert notes analyst. Meeting type: ${tmpl.label}. ${tmpl.prompt}${attendeeNote}
+
+Analyze the input and return a JSON object with exactly these keys:
+- "transcript": Cleaned readable version. Fix grammar/filler words, format into paragraphs.
+- "summary": 2-4 sentence summary of main points.
+- "decisions": Array of strings — specific decisions made. If none: ["No explicit decisions identified."]
+- "tasks": Array of strings — action items${attendees.length?' assigned to attendees by name':''} where possible. If none: ["No action items identified."]
+
+Return ONLY valid JSON. No markdown, no backticks, no extra text.
+
+INPUT:
+${inputText}`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':ANTHROPIC_KEY,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:[{role:'user',content:prompt}]})
+    });
+    if (!res.ok) { const err=await res.json(); throw new Error(err?.error?.message||'API error '+res.status); }
+    const data = await res.json();
+    const raw = data.content?.find(b=>b.type==='text')?.text||'';
+    lastResult = JSON.parse(raw.replace(/```json|```/g,'').trim());
+    lastResult._template = tmpl.label;
+    lastResult._attendees = attendees;
+    lastResult._date = new Date().toISOString();
+    renderResults(lastResult);
+    addToHistory(lastResult);
+    autoSaveToDrive(lastResult);
+  } catch(err) {
+    showError('Processing error: ' + err.message);
+  } finally {
+    document.getElementById('processBtn').disabled = false;
+    document.getElementById('loading').classList.remove('visible');
+  }
+}
+
+function renderResults(data) {
+  document.getElementById('out-transcript').textContent = data.transcript||'';
+  document.getElementById('out-summary').textContent = data.summary||'';
+  renderList('out-decisions', data.decisions);
+  renderList('out-tasks', data.tasks);
+  document.getElementById('results').classList.add('visible');
+  document.getElementById('driveBtn').classList.remove('saved');
+  document.getElementById('driveBtn').textContent = '☁ Save to Drive';
+  setSaveStatus('','');
+  document.getElementById('results').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function renderList(id, items) {
+  const el = document.getElementById(id);
+  if (!Array.isArray(items)||!items.length){el.textContent='None identified.';return;}
+  const ul = document.createElement('ul');
+  items.forEach(item=>{const li=document.createElement('li');li.textContent=item;ul.appendChild(li);});
+  el.innerHTML='';el.appendChild(ul);
+}
+
+// ── Build note text ────────────────────────────────────
+function buildNoteText(r) {
+  const dateStr = new Date(r._date||Date.now()).toLocaleString('en-US',{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  return [
+    `NoteAI — ${r._template||'Meeting'} — ${dateStr}`,
+    r._attendees?.length ? 'Attendees: '+r._attendees.join(', ') : '',
+    '═'.repeat(40),'',
+    'TRANSCRIPT','─'.repeat(20),r.transcript||'','',
+    'SUMMARY','─'.repeat(20),r.summary||'','',
+    'DECISIONS','─'.repeat(20),...(r.decisions||[]).map(d=>'• '+d),'',
+    'ACTION ITEMS','─'.repeat(20),...(r.tasks||[]).map(t=>'→ '+t),
+  ].filter((l,i)=>i!==1||l).join('\n');
+}
+
+// ── Copy ───────────────────────────────────────────────
+function copySection(key) {
+  navigator.clipboard.writeText(document.getElementById('out-'+key).innerText).then(()=>{
+    document.querySelectorAll('.copy-btn').forEach(b=>{
+      if(b.getAttribute('onclick')?.includes(key)){b.textContent='copied!';setTimeout(()=>b.textContent='copy',1500);}
+    });
+  });
+}
+
+function copyAll() {
+  if (!lastResult) return;
+  navigator.clipboard.writeText(buildNoteText(lastResult)).then(()=>{
+    const btn = document.querySelector('.btn-copy-all');
+    btn.textContent='✓ Copied!';
+    setTimeout(()=>btn.textContent='📋 Copy All',1500);
+  });
+}
+
+// ── Email ──────────────────────────────────────────────
+function emailNotes() {
+  if (!lastResult) return;
+  const subject = encodeURIComponent(`NoteAI — ${lastResult._template||'Meeting'} Notes`);
+  const body = encodeURIComponent(buildNoteText(lastResult));
+  window.location.href = `mailto:?subject=${subject}&body=${body}`;
+}
+
+function emailFromModal() {
+  if (!modalResult) return;
+  const subject = encodeURIComponent(`NoteAI — ${modalResult._template||'Meeting'} Notes`);
+  const body = encodeURIComponent(buildNoteText(modalResult));
+  window.location.href = `mailto:?subject=${subject}&body=${body}`;
+}
+
+function copyFromModal() {
+  if (!modalResult) return;
+  navigator.clipboard.writeText(buildNoteText(modalResult));
+}
+
+// ── Google Drive ───────────────────────────────────────
+function saveToDrive() {
+  if (!lastResult) return;
+  setSaveStatus('Connecting to Google...','');
+  document.getElementById('driveBtn').disabled = true;
+  loadGISAndSave(lastResult, (status,type)=>{
+    setSaveStatus(status,type);
+    document.getElementById('driveBtn').disabled=false;
+    if(type==='ok'){document.getElementById('driveBtn').textContent='✓ Saved';document.getElementById('driveBtn').classList.add('saved');}
+  });
+}
+
+async function autoSaveToDrive(result) {
+  // silent auto-save, no UI feedback needed beyond a subtle status
+  setSaveStatus('Auto-saving to Drive...','');
+  loadGISAndSave(result, (status,type)=>{
+    setSaveStatus(type==='ok'?'✓ Auto-saved to Google Drive → NoteAI folder':status, type);
+    if(type==='ok'){document.getElementById('driveBtn').textContent='✓ Saved';document.getElementById('driveBtn').classList.add('saved');}
+  });
+}
+
+function loadGISAndSave(result, cb) {
+  if (!window.google?.accounts?.oauth2) {
+    const s=document.createElement('script');
+    s.src='https://accounts.google.com/gsi/client';
+    s.onload=()=>requestTokenAndSave(result,cb);
+    s.onerror=()=>cb('Could not load Google sign-in.','err');
+    document.head.appendChild(s);
+  } else { requestTokenAndSave(result,cb); }
+}
+
+function requestTokenAndSave(result, cb) {
+  if (driveToken) { uploadFile(driveToken, result, cb); return; }
+  google.accounts.oauth2.initTokenClient({
+    client_id:GOOGLE_CLIENT_ID, scope:DRIVE_SCOPE,
+    callback:async(resp)=>{
+      if(resp.error){cb('Sign-in failed: '+resp.error,'err');return;}
+      driveToken=resp.access_token;
+      uploadFile(driveToken,result,cb);
+    }
+  }).requestAccessToken();
+}
+
+async function uploadFile(token, result, cb) {
+  try {
+    const now = new Date(result._date||Date.now());
+    const filename = `NoteAI-${result._template||'Meeting'}-${now.toISOString().slice(0,10)}.txt`;
+    const folderId = await getOrCreateFolder(token,'NoteAI');
+    const form = new FormData();
+    form.append('metadata',new Blob([JSON.stringify({name:filename,parents:[folderId]})],{type:'application/json'}));
+    form.append('file',new Blob([buildNoteText(result)],{type:'text/plain'}));
+    const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{Authorization:'Bearer '+token},body:form});
+    if(!res.ok) throw new Error('Upload failed ('+res.status+')');
+    cb('✓ Saved to Google Drive → NoteAI folder','ok');
+  } catch(err){ cb('Drive error: '+err.message,'err'); }
+}
+
+async function getOrCreateFolder(token,name) {
+  const res=await fetch(`https://www.googleapis.com/drive/v3/files?q=name='${name}' and mimeType='application/vnd.google-apps.folder' and trashed=false&fields=files(id)`,{headers:{Authorization:'Bearer '+token}});
+  const data=await res.json();
+  if(data.files?.length)return data.files[0].id;
+  const c=await fetch('https://www.googleapis.com/drive/v3/files',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({name,mimeType:'application/vnd.google-apps.folder'})});
+  return(await c.json()).id;
+}
+
+// ── History ────────────────────────────────────────────
+function addToHistory(result) {
+  const history = getHistory();
+  history.unshift({...result, _id: Date.now()});
+  if (history.length > 50) history.pop();
+  saveHistory(history);
+}
+
+function renderHistory() {
+  const history = getHistory();
+  const list = document.getElementById('historyList');
+  if (!history.length) {
+    list.innerHTML = '<div class="history-empty">No sessions yet. Process some notes to see them here.</div>';
+    return;
+  }
+  list.innerHTML = '';
+  history.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'history-item';
+    const date = new Date(item._date||item._id).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+    div.innerHTML = `
+      <div class="history-item-header">
+        <div class="history-item-title">${item._template||'Meeting'}</div>
+        <div class="history-item-meta">${date}</div>
+      </div>
+      ${item._attendees?.length?`<div style="font-size:11px;color:var(--muted);margin-bottom:6px">${item._attendees.join(', ')}</div>`:''}
+      <div class="history-item-preview">${item.summary||''}</div>`;
+    div.onclick = () => openHistoryModal(item);
+    list.appendChild(div);
+  });
+}
+
+function clearHistory() {
+  if (!confirm('Clear all history?')) return;
+  saveHistory([]);
+  renderHistory();
+}
+
+function openHistoryModal(item) {
+  modalResult = item;
+  document.getElementById('modalTitle').textContent = (item._template||'Meeting') + ' — ' + new Date(item._date||item._id).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+  const content = document.getElementById('modalContent');
+  content.innerHTML = `
+    <div style="font-size:12px;color:var(--muted);margin-bottom:12px">${item._attendees?.length?'Attendees: '+item._attendees.join(', '):''}</div>
+    <div style="margin-bottom:12px"><div style="font-family:'Syne',sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:6px">Summary</div><div style="font-size:13px;line-height:1.7">${item.summary||''}</div></div>
+    <div style="margin-bottom:12px"><div style="font-family:'Syne',sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:6px">Action Items</div><div style="font-size:13px;line-height:1.8">${(item.tasks||[]).map(t=>'→ '+t).join('<br>')}</div></div>
+    <div><div style="font-family:'Syne',sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:6px">Decisions</div><div style="font-size:13px;line-height:1.8">${(item.decisions||[]).map(d=>'• '+d).join('<br>')}</div></div>`;
+  document.getElementById('historyModal').classList.add('visible');
+}
+
+function closeModal() {
+  document.getElementById('historyModal').classList.remove('visible');
+  modalResult = null;
+}
+
+// ── Utilities ──────────────────────────────────────────
+function setSaveStatus(msg,type){const el=document.getElementById('saveStatus');el.textContent=msg;el.className='save-status'+(type?' '+type:'');}
+function showError(msg){const el=document.getElementById('errorMsg');el.textContent=msg;el.classList.add('visible');}
+function hideError(){document.getElementById('errorMsg').classList.remove('visible');}
+
+function resetAll() {
+  finalTranscript=''; lastResult=null; isRecording=false; isPaused=false;
+  try{if(recognition)recognition.stop();}catch(e){}
+  document.getElementById('liveTranscript').textContent='Your words will appear here as you speak...';
+  document.getElementById('liveTranscript').classList.remove('has-text');
+  updateMicUI('stopped');
+  document.getElementById('textInput').value='';
+  document.getElementById('results').classList.remove('visible');
+  document.querySelectorAll('.person-chip').forEach(c=>c.classList.remove('selected'));
+  setSaveStatus('',''); hideError();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// Init
+renderAttendeeChips();
+showScreen('record');
+</script>
+</body>
+</html>
